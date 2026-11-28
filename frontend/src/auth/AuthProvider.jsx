@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
+import { usersApi } from '../api/users'
 import { AuthContext } from './AuthContext'
 import { session } from './session'
 
@@ -39,6 +40,23 @@ export function AuthProvider({ children }) {
     setUser(null)
   }, [])
 
+  // After a password change the server sends a new token; without it the next request would log us out.
+  // It is saved only if the SAME session is still active: if the user logged out (or someone else logged in)
+  // while waiting, the late answer is ignored. Returns true when this session was updated.
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const tokenBefore = session.getToken()
+    const data = await usersApi.changePassword(currentPassword, newPassword)
+    if (session.getToken() !== tokenBefore) {
+      return false
+    }
+    if (!session.save(data.token, data.user)) {
+      logout()
+      return false
+    }
+    setUser(data.user)
+    return true
+  }, [logout])
+
   // useEffect: code that connects React to the outside world, here a browser event.
   // The returned function is the clean-up: it removes the listener when no longer needed.
   useEffect(() => {
@@ -47,7 +65,7 @@ export function AuthProvider({ children }) {
   }, [logout])
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, login, register, logout, changePassword }}>
       {children}
     </AuthContext.Provider>
   )
