@@ -20,6 +20,7 @@ CREATE TABLE users (
     email         NVARCHAR(255) NULL,
     phone         NVARCHAR(20)  NULL,
     password_hash NVARCHAR(255) NOT NULL,
+    token_version INT NOT NULL DEFAULT 0, -- goes up on every password change
     created_at    DATETIME2 DEFAULT SYSDATETIME()
 );
 GO
@@ -70,4 +71,6 @@ GO
 CREATE INDEX ix_contacts_user   ON contacts(user_id);
 CREATE INDEX ix_emails_contact  ON emails(contact_id);
 CREATE INDEX ix_phones_contact  ON phones(contact_id);
+-- the clean-up job searches by deleted_at
+CREATE INDEX ix_contacts_deleted_at ON contacts(deleted_at);
 GO

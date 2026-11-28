@@ -27,8 +27,8 @@ export function ChangePasswordModal({ onChanged, onClose }) {
     setSaving(true)
     setError(NO_ERROR)
     try {
-      await usersApi.changePassword(form.currentPassword, form.newPassword)
-      onChanged() // the parent closes the popup
+      const newSession = await usersApi.changePassword(form.currentPassword, form.newPassword)
+      onChanged(newSession) // the parent saves the new token and closes the popup
     } catch (err) {
       setError(parseApiError(err))
       setSaving(false)

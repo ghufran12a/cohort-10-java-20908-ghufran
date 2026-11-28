@@ -38,11 +38,12 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     // ALL active contacts of the user, sorted by name (used by the CSV export).
     List<Contact> findByUserIdAndDeletedAtIsNullOrderByFirstNameAscLastNameAsc(Long userId);
 
-    // Same lookup, but it LOCKS the row (SELECT ... FOR UPDATE) until the transaction ends. Used by restore,
-    // so the clean-up job cannot delete a contact while it is being recovered.
+    // Same lookup, but it LOCKS the row (SELECT ... FOR UPDATE) until the transaction ends. Used by every
+    // change (update, delete, restore), so two changes to one contact happen one after the other: an edit
+    // cannot undo a delete, and the clean-up job cannot delete a contact while it is being recovered.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Contact c WHERE c.id = :id AND c.user.id = :userId")
-    Optional<Contact> findForRestore(@Param("id") Long id, @Param("userId") Long userId);
+    Optional<Contact> findForUpdate(@Param("id") Long id, @Param("userId") Long userId);
 
     // The user's trash: soft-deleted contacts that can still be recovered.
     List<Contact> findByUserIdAndDeletedAtIsNotNull(Long userId);

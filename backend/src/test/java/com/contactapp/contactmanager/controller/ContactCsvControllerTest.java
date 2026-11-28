@@ -1,5 +1,6 @@
 package com.contactapp.contactmanager.controller;
 
+import com.contactapp.contactmanager.repository.UserRepository;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -31,6 +32,9 @@ class ContactCsvControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean // the real JwtDecoder looks up the token version here
+    private UserRepository userRepository;
 
     @MockitoBean
     private ContactCsvService csvService;

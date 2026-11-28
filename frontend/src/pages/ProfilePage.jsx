@@ -8,7 +8,7 @@ import { ThemeToggle } from '../components/ThemeToggle'
 import { useToast } from '../toast/useToast'
 
 export function ProfilePage() {
-  const { logout } = useAuth()
+  const { logout, renewSession } = useAuth()
   const showToast = useToast()
   const [profile, setProfile] = useState(null)
   const [loadError, setLoadError] = useState('')
@@ -29,7 +29,8 @@ export function ProfilePage() {
     }
   }, [])
 
-  function handlePasswordChanged() {
+  function handlePasswordChanged(newSession) {
+    renewSession(newSession)
     setShowPasswordModal(false)
     showToast('Your password has been changed.')
   }
