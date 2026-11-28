@@ -178,8 +178,8 @@ public class ContactCsvService {
     }
 
     private static String pair(String label, String value) {
-        // ':' and ';' are our separators, so they must not appear inside a label
-        return label.replace(':', ' ').replace(';', ' ') + ":" + value;
+        // ':' and ';' are our separators, so inside a label they are written as \: and \;
+        return label.replace("\\", "\\\\").replace(":", "\\:").replace(";", "\\;") + ":" + value;
     }
 
     private static String joinPairs(List<String> pairs) {
@@ -189,14 +189,26 @@ public class ContactCsvService {
     // "work:0300...; 0311..." -> two items; a value without a label gets the label "other"
     private static <T> List<T> splitPairs(String cell, BiFunction<String, String, T> create) {
         List<T> result = new ArrayList<>();
-        for (String part : cell.split(";")) {
-            if (part.isBlank()) {
-                continue;
+        StringBuilder text = new StringBuilder();
+        String label = null; // set when the ':' after the label is reached
+        for (int i = 0; i <= cell.length(); i++) {
+            char c = i < cell.length() ? cell.charAt(i) : ';'; // the end closes the last item
+            if (c == '\\' && i + 1 < cell.length() && "\\:;".indexOf(cell.charAt(i + 1)) >= 0) {
+                i++; // an escaped character is ordinary text
+                text.append(cell.charAt(i));
+            } else if (c == ':' && label == null) {
+                label = text.toString().trim();
+                text.setLength(0);
+            } else if (c == ';') {
+                String value = text.toString().trim();
+                if (label != null || !value.isEmpty()) {
+                    result.add(create.apply(label == null || label.isEmpty() ? "other" : label, value));
+                }
+                label = null;
+                text.setLength(0);
+            } else {
+                text.append(c);
             }
-            int colon = part.indexOf(':');
-            String label = colon > 0 ? part.substring(0, colon).trim() : "other";
-            String value = part.substring(colon + 1).trim();
-            result.add(create.apply(label, value));
         }
         return result;
     }
@@ -206,13 +218,21 @@ public class ContactCsvService {
         if (value == null || value.isEmpty()) {
             return "";
         }
-        return FORMULA_STARTS.indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
+        return looksLikeFormula(value) ? "'" + value : value;
+    }
+
+    // true for "=x" and also for "'=x", so that a real apostrophe is not mistaken for ours on import
+    private static boolean looksLikeFormula(String value) {
+        int i = 0;
+        while (i < value.length() && value.charAt(i) == '\'') {
+            i++;
+        }
+        return i < value.length() && FORMULA_STARTS.indexOf(value.charAt(i)) >= 0;
     }
 
     // the reverse of safe(), so exporting and importing again gives the same text
     private static String unsafe(String value) {
-        boolean escaped = value.length() > 1 && value.charAt(0) == '\''
-                && FORMULA_STARTS.indexOf(value.charAt(1)) >= 0;
+        boolean escaped = value.startsWith("'") && looksLikeFormula(value);
         return escaped ? value.substring(1) : value;
     }
 }

@@ -1,5 +1,9 @@
 package com.contactapp.contactmanager.controller;
 
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import static org.assertj.core.api.Assertions.assertThat;
 import com.contactapp.contactmanager.repository.UserRepository;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -73,7 +77,7 @@ class ContactControllerTest {
 
     @Test
     void listPassesTheTokensUserIdAndLimitsThePageSize() throws Exception {
-        PageRequest expected = PageRequest.of(0, 50, Sort.by("firstName", "lastName"));
+        PageRequest expected = PageRequest.of(0, 50, Sort.by("firstName", "lastName", "id"));
         when(contactService.list(7L, "ali", expected)).thenReturn(new PageImpl<>(List.of(response()), expected, 1));
 
         mockMvc.perform(get("/api/contacts?search=ali&page=-3&size=999").with(loggedIn()))
@@ -137,6 +141,31 @@ class ContactControllerTest {
         mockMvc.perform(delete("/api/contacts").with(loggedIn()))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().exists("Allow"));
+    }
+
+    @Test
+    void aHugePageNumberIsLimited() throws Exception {
+        when(contactService.list(any(), any(), any())).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/contacts?page=2147483647&size=50").with(loggedIn()))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(contactService).list(any(), any(), pageable.capture());
+        assertThat(pageable.getValue().getOffset()).isLessThanOrEqualTo(Integer.MAX_VALUE);
+    }
+
+    @Test
+    void emailWithAnEmptyDomainPartIsRejected() throws Exception {
+        String badEmail = """
+                {"firstName":"Ali","lastName":"Khan","emails":[{"email":"a@b..com","label":"work"}],
+                 "phones":[{"phone":"03001234567","label":"home"}]}
+                """;
+
+        mockMvc.perform(post("/api/contacts").with(loggedIn())
+                        .contentType(MediaType.APPLICATION_JSON).content(badEmail))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['emails[0].email']").exists());
     }
 
     @Test

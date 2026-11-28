@@ -141,7 +141,8 @@ h1 { font-size: 1.7rem; margin: 0 0 4px; letter-spacing: -0.02em; }
   cursor: pointer;
 }
 .reveal:hover, .reveal:focus-visible { opacity: 1; }
-.field input[aria-invalid='true'], .row input[aria-invalid='true'] { border-color: var(--danger); }
+.field input[aria-invalid='true'], .row input[aria-invalid='true'],
+.row select[aria-invalid='true'] { border-color: var(--danger); }
 .field-error { margin: 4px 0; color: var(--danger); font-size: 0.85rem; }
 .alert { background: var(--danger-bg); color: var(--danger); border-radius: 10px; padding: 9px 12px; margin: 0 0 12px; }
 

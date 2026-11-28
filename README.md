@@ -14,6 +14,7 @@ A full-stack web application where each user keeps a private list of contacts.
 - Trash: a deleted contact can be restored for 30 days and is removed automatically afterwards
 - CSV export and import
 - Dashboard, responsive layout and dark mode
+- A button on every password box to show or hide the password
 
 ## Technology
 
@@ -66,8 +67,8 @@ the user named in the token.
 ## Tests and code quality
 
 ```bash
-cd backend && ./mvnw test        # unit, controller, repository and integration tests (H2 in memory)
-cd frontend && npm run lint && npm run build
+(cd backend && ./mvnw test)      # unit, controller, repository and integration tests (H2 in memory)
+(cd frontend && npm run lint && npm run build)
 ```
 
 SonarQube: set `SONAR_HOST_URL` and `SONAR_TOKEN` as environment variables (never commit a token), then run

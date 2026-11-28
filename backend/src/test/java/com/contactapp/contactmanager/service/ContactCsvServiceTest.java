@@ -1,5 +1,6 @@
 package com.contactapp.contactmanager.service;
 
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +33,31 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ContactCsvServiceTest {
+
+    @Test
+    void labelsWithSeparatorsAndNamesWithApostrophesComeBackUnchanged() {
+        Contact original = new Contact();
+        original.setFirstName("'=Ali");
+        original.setLastName("=Khan");
+        original.setTitle("'Brien");
+        original.addPhone(new Phone("03001234567", "after:hours; mobile\\home"));
+        original.addEmail(new Email("ali@test.com", "work;main"));
+        when(contactRepository.findByUserIdAndDeletedAtIsNullOrderByFirstNameAscLastNameAsc(1L))
+                .thenReturn(List.of(original));
+        byte[] file = csvService.exportCsv(1L);
+
+        csvService.importCsv(1L, new ByteArrayInputStream(file));
+
+        ArgumentCaptor<ContactRequest> saved = ArgumentCaptor.forClass(ContactRequest.class);
+        verify(contactService).create(eq(1L), saved.capture());
+        assertThat(saved.getValue().firstName()).isEqualTo("'=Ali");
+        assertThat(saved.getValue().lastName()).isEqualTo("=Khan");
+        assertThat(saved.getValue().title()).isEqualTo("'Brien");
+        assertThat(saved.getValue().phones()).extracting(PhoneDto::label, PhoneDto::phone)
+                .containsExactly(tuple("after:hours; mobile\\home", "03001234567"));
+        assertThat(saved.getValue().emails()).extracting(EmailDto::label, EmailDto::email)
+                .containsExactly(tuple("work;main", "ali@test.com"));
+    }
 
     @Mock
     private ContactRepository contactRepository;

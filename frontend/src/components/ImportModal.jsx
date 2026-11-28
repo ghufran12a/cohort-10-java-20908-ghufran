@@ -49,7 +49,7 @@ export function ImportModal({ onImported, onClose }) {
   }
 
   return (
-    <Modal title="Import contacts" onClose={onClose}>
+    <Modal title="Import contacts" onClose={onClose} busy={uploading}>
       <form onSubmit={handleSubmit}>
         {message && <p className="alert" role="alert">{message}</p>}
         <p className="hint">

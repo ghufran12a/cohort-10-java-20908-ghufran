@@ -1,5 +1,7 @@
 package com.contactapp.contactmanager.config;
 
+import java.util.Optional;
+import com.contactapp.contactmanager.entity.User;
 import com.contactapp.contactmanager.repository.UserRepository;
 import com.contactapp.contactmanager.service.JwtService;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -55,12 +57,22 @@ public class JwtConfig {
         return decoder;
     }
 
+    // If the database is down we must not call the token "invalid" (that would log everybody out)
+    private static Optional<User> findUser(UserRepository userRepository, Jwt jwt) {
+        Long userId = Long.valueOf(jwt.getSubject());
+        try {
+            return userRepository.findById(userId);
+        } catch (RuntimeException e) {
+            throw new TokenCheckUnavailableException(e);
+        }
+    }
+
     // Costs one small database lookup per request, which is what lets us cancel tokens early
     private static OAuth2TokenValidator<Jwt> currentTokenVersion(UserRepository userRepository) {
         OAuth2Error outdated = new OAuth2Error("invalid_token", "This login is no longer valid", null);
         return jwt -> {
             Number version = jwt.getClaim(JwtService.VERSION_CLAIM);
-            boolean current = version != null && userRepository.findById(Long.valueOf(jwt.getSubject()))
+            boolean current = version != null && findUser(userRepository, jwt)
                     .filter(user -> user.getTokenVersion() == version.intValue())
                     .isPresent();
             return current ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(outdated);

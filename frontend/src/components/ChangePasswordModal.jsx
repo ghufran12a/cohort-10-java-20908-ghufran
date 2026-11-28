@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { parseApiError } from '../api/errors'
-import { usersApi } from '../api/users'
+import { useAuth } from '../auth/useAuth'
 import { FormField } from './FormField'
 import { Modal } from './Modal'
 
@@ -8,6 +8,7 @@ const EMPTY = { currentPassword: '', newPassword: '', confirmPassword: '' }
 const NO_ERROR = { message: '', fieldErrors: {} }
 
 export function ChangePasswordModal({ onChanged, onClose }) {
+  const { changePassword } = useAuth()
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState(NO_ERROR)
   const [saving, setSaving] = useState(false)
@@ -15,6 +16,12 @@ export function ChangePasswordModal({ onChanged, onClose }) {
   function handleChange(event) {
     const { name, value } = event.target
     setForm((previous) => ({ ...previous, [name]: value }))
+    setError((previous) => {
+      const fieldErrors = { ...previous.fieldErrors }
+      delete fieldErrors[name]
+      if (name === 'newPassword') delete fieldErrors.confirmPassword
+      return { message: '', fieldErrors }
+    })
   }
 
   async function handleSubmit(event) {
@@ -27,8 +34,9 @@ export function ChangePasswordModal({ onChanged, onClose }) {
     setSaving(true)
     setError(NO_ERROR)
     try {
-      const newSession = await usersApi.changePassword(form.currentPassword, form.newPassword)
-      onChanged(newSession) // the parent saves the new token and closes the popup
+      if (await changePassword(form.currentPassword, form.newPassword)) {
+        onChanged() // the parent closes the popup
+      }
     } catch (err) {
       setError(parseApiError(err))
       setSaving(false)
@@ -36,7 +44,7 @@ export function ChangePasswordModal({ onChanged, onClose }) {
   }
 
   return (
-    <Modal title="Change password" onClose={onClose}>
+    <Modal title="Change password" onClose={onClose} busy={saving}>
       <form onSubmit={handleSubmit} noValidate>
         {error.message && <p className="alert" role="alert">{error.message}</p>}
         <FormField label="Current password" name="currentPassword" type="password"

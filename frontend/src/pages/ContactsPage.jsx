@@ -21,7 +21,12 @@ export function ContactsPage() {
   const showToast = useToast()
   const [searchText, setSearchText] = useState('')
   const search = useDebounce(searchText.trim())
-  const [page, setPage] = useState(0)
+  // the page number belongs to one search: a new search starts on the first page, in the same step
+  const [paging, setPaging] = useState({ search: '', page: 0 })
+  if (paging.search !== search) {
+    setPaging({ search, page: 0 })
+  }
+  const page = paging.search === search ? paging.page : 0
   const [data, setData] = useState(null) // null = not loaded yet
   const [loadError, setLoadError] = useState('')
   const [reloadCount, setReloadCount] = useState(0) // changing it re-runs the effect below
@@ -38,10 +43,10 @@ export function ContactsPage() {
         if (ignore) return
         // e.g. we deleted the last contact on the last page: step back one page
         if (result.content.length === 0 && page > 0) {
-          setPage(page - 1)
+          setPaging({ search, page: page - 1 })
           return
         }
-        setData(result)
+        setData({ ...result, search }) // remember which search these results answer
         setLoadError('')
       })
       .catch((err) => {
@@ -52,6 +57,9 @@ export function ContactsPage() {
       ignore = true
     }
   }, [search, page, reloadCount])
+
+  const shown = data?.search === search ? data : null // old results of another search are not shown
+  const typing = searchText.trim() !== search // the new search has not started yet
 
   const reload = () => setReloadCount((n) => n + 1)
   const closeModal = () => setModal(null)
@@ -99,14 +107,11 @@ export function ContactsPage() {
             <Icon name="search" size={18} />
             <input type="search" placeholder="Search by first or last name"
               aria-label="Search by first or last name" value={searchText}
-              onChange={(e) => {
-                setSearchText(e.target.value)
-                setPage(0) // a new search always starts on the first page
-              }} />
+              onChange={(e) => setSearchText(e.target.value)} />
           </label>
           <div className="list-tools">
-            {data && (
-              <p className="count">{data.totalElements} {search ? 'matching' : 'saved'} contact(s)</p>
+            {shown && (
+              <p className="count">{shown.totalElements} {search ? 'matching' : 'saved'} contact(s)</p>
             )}
             <button type="button" className="link-btn" onClick={() => setModal('import')}>Import</button>
             <button type="button" className="link-btn" onClick={handleExport}>Export</button>
@@ -119,18 +124,21 @@ export function ContactsPage() {
               {loadError} <button type="button" className="btn btn-small" onClick={reload}>Retry</button>
             </p>
           )}
-          {!data && !loadError && <ListSkeleton />}
-          {data && data.content.length === 0 && (
+          {!shown && !loadError && <ListSkeleton />}
+          {shown && shown.content.length === 0 && (
             <p className="empty">
               {search ? 'No contacts match your search.' : 'No contacts yet. Create your first one.'}
             </p>
           )}
-          {data && (
-            <ContactList contacts={data.content} selectedId={selected?.id} onSelect={setSelected} />
+          {shown && (
+            <ContactList contacts={shown.content} selectedId={selected?.id} onSelect={setSelected} />
           )}
         </div>
 
-        {data && <Pagination page={data.page} totalPages={data.totalPages} onPageChange={setPage} />}
+        {shown && !typing && (
+          <Pagination page={shown.page} totalPages={shown.totalPages}
+            onPageChange={(next) => setPaging({ search, page: next })} />
+        )}
       </section>
 
       <section className="detail-pane" aria-label="Contact details">

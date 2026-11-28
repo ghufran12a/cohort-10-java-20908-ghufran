@@ -63,6 +63,7 @@ step is needed.
 - a user name and password are sent only over HTTPS, and only to the host of the download address
   (not to another host it redirects to);
 - `mvnw` does not give this login to a proxy that asks for one;
+- `mvnw` puts the downloaded Maven in place with one rename, and `mvnw.cmd` also works in folders with `[ ]`;
 - `mvnw` needs `unzip` while `distributionSha256Sum` is set, because that checksum is for the `.zip` file
   (without `unzip` it stops with a message before downloading);
 - `mvnw.cmd` works in folders whose name contains an apostrophe, and stops when the download fails.
@@ -79,6 +80,21 @@ not need any of them.
 
 ## SQL Server instead of MySQL
 
-Create the tables with `db/schema-sqlserver.sql`, set `DB_PASSWORD` (and `DB_USERNAME` if it is not
-`contact_user`), then set `SPRING_PROFILES_ACTIVE=sqlserver` before starting. This path has not been tested
+1. Create the tables with `db/schema-sqlserver.sql`.
+2. Create the account the application logs in with (run once as an administrator; SQL Server authentication
+   must be enabled). Use your own password and do not commit it:
+
+   ```sql
+   CREATE LOGIN contact_user WITH PASSWORD = 'CHANGE_ME';
+   GO
+   USE contact_db;
+   CREATE USER contact_user FOR LOGIN contact_user;
+   ALTER ROLE db_datareader ADD MEMBER contact_user;
+   ALTER ROLE db_datawriter ADD MEMBER contact_user;
+   ```
+
+Tests always use the in-memory database, also when this profile is switched on.
+
+Then, before starting, set `DB_PASSWORD`, set `SPRING_PROFILES_ACTIVE=sqlserver`, and set `DB_USERNAME` only
+if the account is not `contact_user`. This path has not been tested
 against a running SQL Server.

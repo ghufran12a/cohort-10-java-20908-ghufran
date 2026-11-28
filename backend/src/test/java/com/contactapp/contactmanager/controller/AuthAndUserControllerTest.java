@@ -1,5 +1,9 @@
 package com.contactapp.contactmanager.controller;
 
+import com.contactapp.contactmanager.entity.User;
+import com.contactapp.contactmanager.service.JwtService;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 import com.contactapp.contactmanager.repository.UserRepository;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -82,6 +86,23 @@ class AuthAndUserControllerTest {
                         .content("{\"identifier\":\"ali@test.com\",\"password\":\"bad\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Invalid email/phone or password"));
+    }
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
+
+    @Test
+    void databaseFailureDuringTheTokenCheckReturns503AsJson() throws Exception {
+        User someone = new User();
+        someone.setId(7L);
+        String token = new JwtService(jwtEncoder, 60).generateToken(someone);
+        when(userRepository.findById(7L)).thenThrow(new DataAccessResourceFailureException("database is down"));
+
+        mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.message").value("The service is temporarily unavailable. Please try again."));
+        verifyNoInteractions(authService);
     }
 
     @Test

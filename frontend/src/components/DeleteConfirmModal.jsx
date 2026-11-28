@@ -17,7 +17,7 @@ export function DeleteConfirmModal({ contact, onConfirm, onClose }) {
   }
 
   return (
-    <Modal title="Delete contact" onClose={onClose}>
+    <Modal title="Delete contact" onClose={onClose} busy={deleting}>
       {message && <p className="alert" role="alert">{message}</p>}
       <p>
         Delete <strong>{contact.firstName} {contact.lastName}</strong>?

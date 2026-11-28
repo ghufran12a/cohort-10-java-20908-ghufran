@@ -1,5 +1,6 @@
 package com.contactapp.contactmanager.service;
 
+import java.util.Locale;
 import com.contactapp.contactmanager.dto.AuthResponse;
 import com.contactapp.contactmanager.dto.ChangePasswordRequest;
 import com.contactapp.contactmanager.dto.LoginRequest;
@@ -42,7 +43,8 @@ public class AuthService {
         String email = clean(request.email());
         String phone = clean(request.phone());
         if (email != null) {
-            email = email.toLowerCase(); // emails are not case-sensitive in practice
+            // emails are not case-sensitive in practice; ROOT = same result whatever the server's language is
+            email = email.toLowerCase(Locale.ROOT);
         }
 
         // Rule: email OR phone, at least one
@@ -74,7 +76,7 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         String identifier = request.identifier().trim();
         Optional<User> found = identifier.contains("@")
-                ? userRepository.findByEmail(identifier.toLowerCase())
+                ? userRepository.findByEmail(identifier.toLowerCase(Locale.ROOT))
                 : userRepository.findByPhone(identifier);
 
         // SAME vague error for "no such user" and "wrong password": otherwise an attacker could use the
@@ -94,7 +96,8 @@ public class AuthService {
 
     @Transactional
     public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
-        User user = findUser(userId);
+        User user = userRepository.findForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         // a wrong CURRENT password is a 400 (not 401), so the frontend does not log the user out
         if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {

@@ -30,22 +30,27 @@ function RowList({ title, field, rows, type, errors, errorName, onChange, onAdd,
       <legend>{title}</legend>
       {/* .map() turns an array of data into an array of elements */}
       {rows.map((row, index) => {
-        const error = errors[`${field}[${index}].${errorName}`] ?? errors[`${field}[${index}].label`]
+        const valueError = errors[`${field}[${index}].${errorName}`]
+        const labelError = errors[`${field}[${index}].label`]
+        const valueErrorId = `${field}-${row.key}-value-error`
+        const labelErrorId = `${field}-${row.key}-label-error`
         const options = LABELS.includes(row.label) ? LABELS : [...LABELS, row.label]
         return (
           <div key={row.key}>
             <div className="row">
               <input type={type} value={row.value} aria-label={`${title} ${index + 1}`}
-                aria-invalid={Boolean(error)}
+                aria-invalid={Boolean(valueError)} aria-describedby={valueError ? valueErrorId : undefined}
                 onChange={(e) => onChange(row.key, { value: e.target.value })} />
               <select value={row.label} aria-label={`${title} ${index + 1} label`}
+                aria-invalid={Boolean(labelError)} aria-describedby={labelError ? labelErrorId : undefined}
                 onChange={(e) => onChange(row.key, { label: e.target.value })}>
                 {options.map((label) => <option key={label} value={label}>{label}</option>)}
               </select>
               <button type="button" className="btn" onClick={() => onRemove(row.key)}
                 aria-label={`Remove ${title} ${index + 1}`}>✕</button>
             </div>
-            {error && <p className="field-error">{error}</p>}
+            {valueError && <p className="field-error" id={valueErrorId}>{valueError}</p>}
+            {labelError && <p className="field-error" id={labelErrorId}>{labelError}</p>}
           </div>
         )
       })}
@@ -61,17 +66,37 @@ export function ContactFormModal({ contact, onSave, onClose }) {
   const [error, setError] = useState({ message: '', fieldErrors: {} })
   const [saving, setSaving] = useState(false)
 
+  // removes the messages that are about something the user has just changed
+  function clearErrors(isOutdated) {
+    setError((previous) => ({
+      message: '',
+      fieldErrors: Object.fromEntries(
+        Object.entries(previous.fieldErrors).filter(([key]) => !isOutdated(key))),
+    }))
+  }
+
   function handleChange(event) {
     const { name, value } = event.target
     setForm((previous) => ({ ...previous, [name]: value }))
+    clearErrors((key) => key === name)
   }
 
   // Never edit state directly: build a NEW array with the change
-  const changeRow = (field) => (key, changes) =>
+  const changeRow = (field) => (key, changes) => {
+    const index = form[field].findIndex((r) => r.key === key)
+    clearErrors((name) => name === field || name.startsWith(`${field}[${index}]`))
     setForm((f) => ({ ...f, [field]: f[field].map((r) => (r.key === key ? { ...r, ...changes } : r)) }))
-  const addRow = (field) => () => setForm((f) => ({ ...f, [field]: [...f[field], newRow()] }))
-  const removeRow = (field) => (key) =>
+  }
+  // errors are numbered by row position, so adding or removing a row makes all of that list's errors wrong
+  const clearList = (field) => clearErrors((name) => name === field || name.startsWith(`${field}[`))
+  const addRow = (field) => () => {
+    clearList(field)
+    setForm((f) => ({ ...f, [field]: [...f[field], newRow()] }))
+  }
+  const removeRow = (field) => (key) => {
+    clearList(field)
     setForm((f) => ({ ...f, [field]: f[field].filter((r) => r.key !== key) }))
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -94,7 +119,7 @@ export function ContactFormModal({ contact, onSave, onClose }) {
   }
 
   return (
-    <Modal title={contact ? 'Update contact' : 'Create contact'} onClose={onClose}>
+    <Modal title={contact ? 'Update contact' : 'Create contact'} onClose={onClose} busy={saving}>
       <form onSubmit={handleSubmit} noValidate>
         {error.message && <p className="alert" role="alert">{error.message}</p>}
         <FormField label="First name" name="firstName" value={form.firstName}

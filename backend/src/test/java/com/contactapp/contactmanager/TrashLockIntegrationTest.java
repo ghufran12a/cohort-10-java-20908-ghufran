@@ -1,5 +1,9 @@
 package com.contactapp.contactmanager;
 
+import com.contactapp.contactmanager.dto.ChangePasswordRequest;
+import com.contactapp.contactmanager.dto.RegisterRequest;
+import com.contactapp.contactmanager.exception.BadRequestException;
+import com.contactapp.contactmanager.service.AuthService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
@@ -37,6 +41,9 @@ class TrashLockIntegrationTest {
 
     @Autowired
     private ContactService contactService;
+
+    @Autowired
+    private AuthService authService;
 
     @Autowired
     private ContactRepository contactRepository;
@@ -130,6 +137,34 @@ class TrashLockIntegrationTest {
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(ResourceNotFoundException.class);
         assertThat(contactRepository.findById(contactId).orElseThrow().getDeletedAt()).isNotNull();
+    }
+
+    @Test
+    void twoPasswordChangesAtTheSameTimeHappenOneAfterTheOther() {
+        Long userId = authService.register(
+                new RegisterRequest("Omar", "twice@test.com", null, "Secret123")).user().id();
+
+        CompletableFuture<Object> second = new CompletableFuture<>();
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            authService.changePassword(userId, new ChangePasswordRequest("Secret123", "FirstNew123"));
+            userRepository.flush();
+
+            CompletableFuture.runAsync(() -> {
+                try {
+                    second.complete(authService.changePassword(userId,
+                            new ChangePasswordRequest("Secret123", "SecondNew123")));
+                } catch (RuntimeException e) {
+                    second.completeExceptionally(e);
+                }
+            });
+            waitForBlockedSession();
+        });
+
+        // the second one looks again after the first: the "current" password it sent is no longer current
+        assertThatThrownBy(() -> second.get(10, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(BadRequestException.class);
+        assertThat(userRepository.findById(userId).orElseThrow().getTokenVersion()).isEqualTo(1);
     }
 
     // H2 lists every database connection; BLOCKER_ID is filled in while one connection waits for another's lock

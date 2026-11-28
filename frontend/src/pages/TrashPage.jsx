@@ -3,6 +3,7 @@ import { contactsApi } from '../api/contacts'
 import { parseApiError } from '../api/errors'
 import { Avatar } from '../components/Avatar'
 import { ListSkeleton } from '../components/ListSkeleton'
+import { useNow } from '../hooks/useNow'
 import { useToast } from '../toast/useToast'
 
 const KEEP_DAYS = 30
@@ -17,18 +18,22 @@ function daysLeft(deletedAt, now) {
 
 export function TrashPage() {
   const showToast = useToast()
-  const [result, setResult] = useState(null) // { contacts, loadedAt }
-  const [message, setMessage] = useState('')
+  const now = useNow()
+  const [contacts, setContacts] = useState(null) // null = not loaded yet
+  const [loadError, setLoadError] = useState('')
+  const [message, setMessage] = useState('') // why a restore failed
   const [reloadCount, setReloadCount] = useState(0)
 
   useEffect(() => {
     let ignore = false
     contactsApi.trash()
-      .then((contacts) => {
-        if (!ignore) setResult({ contacts, loadedAt: Date.now() })
+      .then((result) => {
+        if (ignore) return
+        setContacts(result)
+        setLoadError('')
       })
       .catch((err) => {
-        if (!ignore) setMessage(parseApiError(err).message)
+        if (!ignore) setLoadError(parseApiError(err).message)
       })
     return () => {
       ignore = true
@@ -51,16 +56,25 @@ export function TrashPage() {
       <h1>Trash</h1>
       <p className="hint">Deleted contacts can be restored for {KEEP_DAYS} days, then they are removed for good.</p>
       {message && <p className="alert" role="alert">{message}</p>}
-      {!result && !message && <ListSkeleton rows={3} />}
-      {result && result.contacts.length === 0 && <p className="empty">The trash is empty.</p>}
-      {result && result.contacts.length > 0 && (
+      {loadError && (
+        <p className="alert" role="alert">
+          {loadError}{' '}
+          <button type="button" className="btn btn-small" onClick={() => {
+            setLoadError('')
+            setReloadCount((n) => n + 1)
+          }}>Retry</button>
+        </p>
+      )}
+      {!contacts && !loadError && <ListSkeleton rows={3} />}
+      {contacts && contacts.length === 0 && !loadError && <p className="empty">The trash is empty.</p>}
+      {contacts && contacts.length > 0 && (
         <ul className="trash-list">
-          {result.contacts.map((c) => (
+          {contacts.map((c) => (
             <li key={c.id} className="trash-item">
               <Avatar firstName={c.firstName} lastName={c.lastName} />
               <span className="contact-info">
                 <strong>{c.firstName} {c.lastName}</strong>
-                <span className="contact-sub">{daysLeft(c.deletedAt, result.loadedAt)} day(s) left to restore</span>
+                <span className="contact-sub">{daysLeft(c.deletedAt, now)} day(s) left to restore</span>
               </span>
               <button type="button" className="btn btn-small" onClick={() => handleRestore(c.id)}>
                 Restore

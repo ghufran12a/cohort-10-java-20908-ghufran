@@ -6,11 +6,14 @@ import { Icon } from './Icon'
 export function FormField({ label, name, error, type, ...inputProps }) {
   const [revealed, setRevealed] = useState(false) // a password always starts hidden
   const isPassword = type === 'password'
+  const errorId = `${name}-error`
+  // keep any description the caller gave, and add the error message to it
+  const describedBy = [inputProps['aria-describedby'], error && errorId].filter(Boolean).join(' ')
 
   const input = (
     // {...inputProps} passes value, onChange... straight to the input
     <input id={name} name={name} type={isPassword && revealed ? 'text' : type}
-      aria-invalid={Boolean(error)} {...inputProps}
+      aria-invalid={Boolean(error)} {...inputProps} aria-describedby={describedBy || undefined}
       // while visible it is a text box: stop the browser from spell-checking or capitalising the password
       {...(isPassword && { spellCheck: false, autoCapitalize: 'none', autoCorrect: 'off' })} />
   )
@@ -28,7 +31,7 @@ export function FormField({ label, name, error, type, ...inputProps }) {
           </button>
         </div>
       ) : input}
-      {error && <p className="field-error">{error}</p>}
+      {error && <p className="field-error" id={errorId}>{error}</p>}
     </div>
   )
 }
